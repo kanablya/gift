@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Букет із літер</title>
+<meta name="claude:search" content="Анімована листівка-подарунок: тривимірний букет лілій, складений із літер, розпускається, обертається й розлітається. Відкривається кнопкою, унизу з’являється побажання.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;--bg:#140f26;--ink:#f6eefb;--soft:#b9a9d0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:18px Georgia,serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+.ui{position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;padding:0 24px 9vh;box-sizing:border-box}
+p{margin:0 0 20px;min-height:3em;max-width:22em;line-height:1.5}
+button{font:inherit;color:var(--bg);background:var(--ink);border:0;border-radius:99px;padding:13px 30px;cursor:pointer}
+button[hidden]{display:none}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Букет лілій із літер"></canvas>
+<div class="ui"><p id="msg">У мене для тебе дещо є.</p><button id="b">Відкрити подарунок</button></div>
+<script>
+const WORD="ЛІЛІЇДЛЯТЕБЕ";
+const WISH="Нехай цей день буде трішки теплішим.";
+const c=document.getElementById('c'),x=c.getContext('2d'),b=document.getElementById('b'),msg=document.getElementById('msg');
+let W,H,start=null,pts=[];
+function resize(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',resize);resize();
+const R=Math.random;
+function add(px,py,pz,col,bloom,anchor){pts.push({p:[px,py,pz],a:anchor||[px,py,pz],col,bloom,s:R(),v:[(R()-.5)*5,R()*4,(R()-.5)*5],ch:WORD[pts.length%WORD.length]})}
+const heads=[[0,3.5,0],[-1.9,2.7,.3],[1.9,2.8,-.2],[-.9,2.4,1.6],[1,2.2,1.5],[-1,3,-1.5],[1.1,3.1,-1.4]];
+const tones=[[255,158,196],[255,236,244],[255,183,122],[214,170,255]];
+heads.forEach((h,i)=>{
+  for(let k=0;k<60;k++){const t=k/60;
+    add(h[0]*t*t+(R()-.5)*.12,-4+(h[1]+4)*t,h[2]*t*t+(R()-.5)*.12,[110,205,150],false)}
+  const base=tones[i%4],n=Math.hypot(h[0],1.6,h[2]),up=[h[0]/n,1.6/n,h[2]/n];
+  let s=[-up[1],up[0],0];const sl=Math.hypot(...s);s=s.map(v=>v/sl);
+  const f=[up[1]*s[2]-up[2]*s[1],up[2]*s[0]-up[0]*s[2],up[0]*s[1]-up[1]*s[0]];
+  for(let j=0;j<6;j++){const a=j*Math.PI/3+i;
+    for(let k=0;k<55;k++){
+      const t=Math.sqrt(R()),w=(R()-.5)*.55*Math.sin(Math.PI*t),r=1.3*t,lift=.9*t-.7*t*t*t;
+      const q=[0,1,2].map(m=>h[m]+(s[m]*Math.cos(a)+f[m]*Math.sin(a))*r+(f[m]*Math.cos(a)-s[m]*Math.sin(a))*w+up[m]*lift);
+      const bud=[0,1,2].map(m=>h[m]+up[m]*t*1.1);
+      add(...q,Math.abs(w)<.03?[255,214,110]:base.map(v=>v*(.7+.3*t)|0),true,bud)}}
+  for(let k=0;k<14;k++)add(...[0,1,2].map(m=>h[m]+up[m]*(.5+R()*.6)+(R()-.5)*.4),[255,208,90],true,h)
+});
+const stars=Array.from({length:90},()=>[R(),R(),R()*6]);
+const ease=(a,b,t)=>{t=Math.max(0,Math.min(1,(t-a)/(b-a)));return t*t*(3-2*t)};
+function frame(now){
+  x.clearRect(0,0,W,H);
+  for(const s of stars){x.fillStyle=`rgba(246,238,251,${.12+.12*Math.sin(now/900+s[2])})`;x.fillRect(s[0]*W,s[1]*H,2,2)}
+  if(start!==null){
+    const t=(now-start)/1000,ang=t*.55,co=Math.cos(ang),si=Math.sin(ang);
+    const scale=Math.min(W/8,H*.68/10),bloom=ease(2,7,t),out=[];
+    for(const p of pts){
+      if(t<(p.p[1]+4)/4.5)continue;
+      let q=p.p.map((v,m)=>p.bloom?p.a[m]+(v-p.a[m])*bloom:v);
+      const fly=ease(17+p.s*1.5,20+p.s*1.5,t);
+      q=q.map((v,m)=>v+p.v[m]*fly);
+      const X=q[0]*co+q[2]*si,Z=q[2]*co-q[0]*si,k=14/(14-Z);
+      out.push([W/2+X*scale*k,H*.40-q[1]*scale*k,Z,p,1-fly,k])}
+    out.sort((a,b)=>a[2]-b[2]);
+    x.textAlign='center';
+    for(const [X,Y,Z,p,al,k] of out){
+      const l=Math.max(.45,Math.min(1,.75+Z*.1));
+      x.fillStyle=`rgba(${p.col},${al*l})`;
+      x.font=`bold ${scale*.22*k}px monospace`;
+      x.fillText(p.ch,X,Y)}
+    if(t>6&&msg.textContent!==WISH.slice(0,(t-6)*14|0))msg.textContent=WISH.slice(0,(t-6)*14|0);
+    if(t>21&&b.hidden){b.textContent='Подивитися ще раз';b.hidden=false}
+  }
+  requestAnimationFrame(frame)
+}
+b.onclick=()=>{start=performance.now();b.hidden=true;msg.textContent=''};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
